@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chat</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"
+        rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+    <!-- Gun.js — Real-time P2P database, zero setup needed -->
+    <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+    <style>
+        :root {
+            --bg: #0d0d18;
+            --panel: #131320;
+            --card: #1a1a2e;
+            --out: #6d28d9;
+            --in: #1e1e38;
+            --accent: #a855f7;
+            --pink: #ec4899;
+            --text: #eeeeff;
+            --muted: #6b6b90;
+            --border: #252540;
+            --green: #22d3ee;
+            --r: 18px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            height: 100%;
+            font-family: 'Nunito', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            overflow: hidden;
+        }
+
+        /* ── SETUP ── */
+        .setup {
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 999;
+            overflow-y: auto;
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 26px;
+            padding: 38px 34px;
+            max-width: 420px;
+            width: 100%;
+            box-shadow: 0 20px 70px rgba(168, 85, 247, .12);
+        }
+
+        .logo {
+            text-align: center;
+            font-size: 3.2rem;
+            margin-bottom: 4px;
+        }
+
+        .title {
+            text-align: center;
+            font-size: 1.75rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--accent), var(--pink));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 6px;
+        }
+
+        .sub {
+            text-align: center;
+            color: var(--muted);
+            font-size: .87rem;
+            margin-bottom: 26px;
+            line-height: 1.7;
+        }
+
+        .lbl {
+            display: block;
+            font-size: .76rem;
+            font-weight: 800;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: .07em;
+            margin-bottom: 5px;
+        }
+
+        .inp {
+            width: 100%;
+            background: var(--card);
+            border: 1.5px solid var(--border);
+            border-radius: 13px;
+            color: var(--text);
+            padding: 12px 15px;
+            font-family: 'Nunito', sans-serif;
+            font-size: .93rem;
+            outline: none;
+            margin-bottom: 14px;
+            transition: border .2s;
+        }
+
+        .inp:focus {
+            border-color: var(--accent);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, var(--accent), var(--pink));
+            border: none;
+            border-radius: 13px;
+            color: #fff;
+            font-family: 'Nunito', sans-serif;
+            font-size: .97rem;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 5px 18px rgba(168, 85, 247, .32);
+            transition: opacity .2s, transform .15s;
+        }
+
+        .btn:hover {
+            opacity: .92;
+            transform: translateY(-1px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .info-box {
+            background: rgba(168, 85, 247, .07);
+            border: 1px solid rgba(168, 85, 247, .18);
+            border-radius: 12px;
+            padding: 13px 15px;
+            margin-top: 14px;
+            font-size: .81rem;
+            color: var(--muted);
+            line-height: 1.75;
+        }
+
+        .info-box strong {
+            color: var(--text);
+        }
+
+        .info-box code {
+            background: rgba(168, 85, 247, .15);
+            color: var(--accent);
+            padding: 1px 6px;
+            border-radius: 5px;
+            font-size: .83rem;
+        }
+
+        .errtxt {
+            color: #f87171;
+            font-size: .8rem;
+            margin-top: -10px;
+            margin-bottom: 10px;
+            display: none;
+        }
+
+        .errtxt.v {
+            display: block;
+        }
+
+        /* ── APP SHELL ── */
+        .app {
+            display: flex;
+            height: 100vh;
+            height: 100dvh;
+            max-width: 1100px;
+            margin: 0 auto;
+            border-left: 1px solid var(--border);
+            border-right: 1px solid var(--border);
+        }
+
+        /* ── SIDEBAR ── */
+        .sb {
+            width: 310px;
+            min-width: 310px;
+            background: var(--panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sb-hdr {
+            padding: 15px 17px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .brand {
+            font-size: 1.2rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--accent), var(--pink));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .my-av {
+            width: 37px;
+            height: 37px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent), var(--pink));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: .98rem;
+            position: relative;
+            box-shadow: 0 0 12px rgba(168, 85, 247, .38);
+        }
+
+        .av-dot {
+            position: absolute;
+            bottom: 1px;
+            right: 1px;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--green);
+            border: 2px solid var(--panel);
+        }
+
+        .sb-srch {
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border);
+            position: relative;
+        }
+
+        .sb-srch input {
+            width: 100%;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            color: var(--text);
+            padding: 8px 12px 8px 33px;
+            font-family: 'Nunito', sans-serif;
+            font-size: .86rem;
+            outline: none;
+        }
+
+        .sb-srch i {
+            position: absolute;
+            left: 23px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--muted);
+            font-size: .78rem;
+        }
+
+        .clist {
+            flex: 1;
+            overflow-y: auto;
+            padding: 6px 0;
+        }
+
+        .ci {
+            display: flex;
+            align-items: center;
+            padding: 11px 15px;
+            cursor: pointer;
+            gap: 11px;
+            transition: background .15s;
+            border-left: 3px solid transparent;
+        }
+
+        .ci:hover,
+        .ci.act {
+            background: rgba(168, 85, 247, .09);
+        }
+
+        .ci.act {
+            border-left-color: var(--accent);
+        }
+
+        .c-av {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--pink), var(--accent));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 1.05rem;
+            flex-shrink: 0;
+            position: relative;
+        }
+
+        .c-dot {
+            position: absolute;
+            bottom: 1px;
+            right: 1px;
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            background: var(--green);
+            border: 2px solid var(--panel);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: .4
+            }
+        }
+
+        .c-inf {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .c-nm {
+            font-weight: 700;
+            font-size: .9rem;
+        }
+
+        .c-lm {
+            font-size: .77rem;
+            color: var(--muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .c-tm {
+            font-size: .67rem;
+            color: var(--muted);
+        }
+
+        /* ── CHAT ── */
+        .chat {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .chat-bg {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse at 15% 15%, rgba(168, 85, 247, .05) 0%, transparent 55%), radial-gradient(ellipse at 85% 85%, rgba(236, 72, 153, .04) 0%, transparent 55%);
+            pointer-events: none;
+        }
+
+        .chat-hdr {
+            padding: 13px 17px;
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            border-bottom: 1px solid var(--border);
+            background: var(--panel);
+            z-index: 5;
+            flex-shrink: 0;
+        }
+
+        .back-btn {
+            display: none;
+            background: none;
+            border: none;
+            color: var(--muted);
+            font-size: 1rem;
+            cursor: pointer;
+            padding: 4px 8px 4px 0;
+        }
+
+        .h-av {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--pink), var(--accent));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: .97rem;
+            flex-shrink: 0;
+        }
+
+        .h-inf {
+            flex: 1;
+        }
+
+        .h-nm {
+            font-weight: 800;
+            font-size: .92rem;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .h-st {
+            font-size: .74rem;
+            color: var(--green);
+        }
+
+        .pill {
+            font-size: .63rem;
+            padding: 2px 8px;
+            border-radius: 20px;
+        }
+
+        .pill.ok {
+            background: rgba(34, 211, 238, .12);
+            color: var(--green);
+        }
+
+        .pill.bad {
+            background: rgba(239, 68, 68, .12);
+            color: #f87171;
+        }
+
+        .h-btns {
+            display: flex;
+            gap: 7px;
+        }
+
+        .h-btn {
+            background: none;
+            border: none;
+            color: var(--muted);
+            font-size: .92rem;
+            cursor: pointer;
+            padding: 7px;
+            border-radius: 10px;
+            transition: all .2s;
+        }
+
+        .h-btn:hover {
+            background: rgba(168, 85, 247, .14);
+            color: var(--accent);
+        }
+
+        /* ── MESSAGES ── */
+        .msgs {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 13px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            z-index: 1;
+        }
+
+        .msgs::-webkit-scrollbar {
+            width: 3px;
+        }
+
+        .msgs::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+
+        .dsep {
+            text-align: center;
+            margin: 10px 0;
+        }
+
+        .dsep span {
+            background: rgba(255, 255, 255, .05);
+            color: var(--muted);
+            font-size: .68rem;
+            padding: 3px 12px;
+            border-radius: 20px;
+        }
+
+        .mrow {
+            display: flex;
+            align-items: flex-end;
+            gap: 6px;
+            animation: fu .22s ease;
+        }
+
+        @keyframes fu {
+            from {
+                opacity: 0;
+                transform: translateY(10px)
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0)
+            }
+        }
+
+        .mrow.out {
+            flex-direction: row-reverse;
+        }
+
+        .m-av {
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--pink), var(--accent));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: .65rem;
+            font-weight: 900;
+            flex-shrink: 0;
+        }
+
+        .mrow.out .m-av {
+            background: linear-gradient(135deg, var(--accent), #5b21b6);
+        }
+
+        .bwrap {
+            max-width: 65%;
+            position: relative;
+        }
+
+        .bub {
+            padding: 9px 13px;
+            border-radius: var(--r);
+            font-size: .87rem;
+            line-height: 1.55;
+            word-break: break-word;
+        }
+
+        .mrow.in .bub {
+            background: var(--in);
+            border-bottom-left-radius: 3px;
+        }
+
+        .mrow.out .bub {
+            background: var(--out);
+            border-bottom-right-radius: 3px;
+        }
+
+        .bub.del {
+            background: transparent !important;
+            border: 1px dashed var(--border);
+            color: var(--muted);
+            font-style: italic;
+            font-size: .79rem;
+            padding: 7px 13px;
+        }
+
+        .bt {
+            font-size: .63rem;
+            color: rgba(255, 255, 255, .38);
+            margin-top: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 3px;
+        }
+
+        .mrow.in .bt {
+            justify-content: flex-start;
+        }
+
+        .tick {
+            color: var(--green);
+            font-size: .7rem;
+        }
+
+        .mbub {
+            padding: 3px;
+            border-radius: var(--r);
+            overflow: hidden;
+            max-width: 240px;
+        }
+
+        .mbub img {
+            width: 100%;
+            border-radius: 14px;
+            cursor: zoom-in;
+            display: block;
+        }
+
+        .mbub video {
+            width: 100%;
+            border-radius: 14px;
+            display: block;
+        }
+
+        .mbub .bt {
+            padding: 2px 8px 5px;
+        }
+
+        .snm {
+            font-size: .67rem;
+            font-weight: 800;
+            color: var(--pink);
+            margin-bottom: 2px;
+            padding-left: 1px;
+        }
+
+        .bopts {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 3px;
+            display: none;
+            z-index: 20;
+            box-shadow: 0 5px 18px rgba(0, 0, 0, .45);
+        }
+
+        .mrow.in .bopts {
+            right: auto;
+            left: -6px;
+        }
+
+        .bwrap:hover .bopts {
+            display: flex;
+            gap: 3px;
+        }
+
+        .ob {
+            background: none;
+            border: none;
+            color: var(--muted);
+            cursor: pointer;
+            padding: 5px 7px;
+            border-radius: 7px;
+            font-size: .73rem;
+            transition: all .14s;
+        }
+
+        .ob:hover {
+            background: rgba(168, 85, 247, .18);
+            color: var(--accent);
+        }
+
+        .ob.d:hover {
+            background: rgba(239, 68, 68, .18);
+            color: #f87171;
+        }
+
+        /* typing */
+        .tyrow {
+            display: none;
+            align-items: flex-end;
+            gap: 6px;
+        }
+
+        .tydots {
+            display: flex;
+            gap: 3px;
+            align-items: center;
+            padding: 9px 13px;
+            background: var(--in);
+            border-radius: 17px;
+            border-bottom-left-radius: 3px;
+        }
+
+        .tyd {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--muted);
+            animation: tdb 1.2s infinite;
+        }
+
+        .tyd:nth-child(2) {
+            animation-delay: .2s;
+        }
+
+        .tyd:nth-child(3) {
+            animation-delay: .4s;
+        }
+
+        @keyframes tdb {
+
+            0%,
+            60%,
+            100% {
+                transform: translateY(0)
+            }
+
+            30% {
+                transform: translateY(-7px)
+            }
+        }
+
+        /* ── INPUT ── */
+        .inputw {
+            padding: 9px 13px;
+            border-top: 1px solid var(--border);
+            background: var(--panel);
+            z-index: 5;
+            flex-shrink: 0;
+        }
+
+        .erow {
+            display: none;
+            padding: 7px 9px 0;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .erow.op {
+            display: flex;
+        }
+
+        .eb {
+            background: none;
+            border: none;
+            font-size: 1.22rem;
+            cursor: pointer;
+            padding: 3px;
+            border-radius: 7px;
+            transition: transform .14s;
+        }
+
+        .eb:hover {
+            transform: scale(1.35);
+        }
+
+        .irow {
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            margin-top: 7px;
+        }
+
+        .iacts {
+            display: flex;
+            gap: 4px;
+        }
+
+        .iab {
+            background: none;
+            border: none;
+            color: var(--muted);
+            font-size: 1.02rem;
+            cursor: pointer;
+            padding: 7px;
+            border-radius: 11px;
+            transition: all .2s;
+            flex-shrink: 0;
+        }
+
+        .iab:hover {
+            color: var(--accent);
+            background: rgba(168, 85, 247, .11);
+        }
+
+        .txtwrap {
+            flex: 1;
+            background: var(--card);
+            border: 1.5px solid var(--border);
+            border-radius: 15px;
+            display: flex;
+            align-items: flex-end;
+            padding: 3px 11px;
+            transition: border .2s;
+        }
+
+        .txtwrap:focus-within {
+            border-color: var(--accent);
+        }
+
+        .txtwrap textarea {
+            flex: 1;
+            background: none;
+            border: none;
+            color: var(--text);
+            font-family: 'Nunito', sans-serif;
+            font-size: .88rem;
+            outline: none;
+            resize: none;
+            max-height: 108px;
+            padding: 7px 0;
+            line-height: 1.5;
+        }
+
+        .txtwrap textarea::placeholder {
+            color: var(--muted);
+        }
+
+        .snd {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--accent), var(--pink));
+            border: none;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: .92rem;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: transform .14s, box-shadow .14s;
+            box-shadow: 0 3px 12px rgba(168, 85, 247, .38);
+        }
+
+        .snd:hover {
+            transform: scale(1.07);
+            box-shadow: 0 5px 16px rgba(168, 85, 247, .52);
+        }
+
+        .snd:active {
+            transform: scale(.96);
+        }
+
+        #imgIn,
+        #vidIn {
+            display: none;
+        }
+
+        /* ── LIGHTBOX & TOAST ── */
+        .lb {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, .93);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .lb.op {
+            display: flex;
+        }
+
+        .lb img {
+            max-width: 92vw;
+            max-height: 92vh;
+            border-radius: 12px;
+        }
+
+        .lbx {
+            position: absolute;
+            top: 17px;
+            right: 21px;
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 1.65rem;
+            cursor: pointer;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 72px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--card);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 7px 17px;
+            border-radius: 20px;
+            font-size: .81rem;
+            z-index: 9999;
+            opacity: 0;
+            transition: opacity .28s;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        .toast.sh {
+            opacity: 1;
+        }
+
+        /* ── ROOM BADGE ── */
+        .room-badge {
+            background: rgba(168, 85, 247, .12);
+            border: 1px solid rgba(168, 85, 247, .25);
+            border-radius: 8px;
+            padding: 4px 10px;
+            font-size: .72rem;
+            color: var(--accent);
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 200px;
+        }
+
+        .room-badge:hover {
+            background: rgba(168, 85, 247, .2);
+        }
+
+        /* ── MOBILE ── */
+        @media(max-width:680px) {
+            .app {
+                max-width: 100%;
+                border: none;
+            }
+
+            .sb {
+                width: 100%;
+                min-width: unset;
+                position: absolute;
+                z-index: 100;
+                height: 100dvh;
+            }
+
+            .sb.hid {
+                display: none;
+            }
+
+            .chat {
+                width: 100%;
+            }
+
+            .back-btn {
+                display: block !important;
+            }
+
+            .bwrap {
+                max-width: 80%;
+            }
+        }
+
+        ::-webkit-scrollbar {
+            width: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ── SETUP ── -->
+    <div class="setup" id="setup">
+        <div class="card">
+            <div class="logo">💌</div>
+            <div class="title">Chat</div>
+            <p class="sub">Real-time private chat — no server needed!<br />Just open this file and share a Room ID with
+                your
+                girlfriend.</p>
+
+            <label class="lbl">Your Name</label>
+            <input class="inp" id="iName" placeholder="e.g. Arjun" maxlength="22"
+                onkeydown="if(event.key==='Enter')document.getElementById('iRoom').focus()" />
+
+            <label class="lbl">Room ID <span style="color:var(--muted);font-size:.76rem;">— make it unique, like a
+                    password</span></label>
+            <input class="inp" id="iRoom" placeholder="e.g. arjun-priya-love-2024" maxlength="50"
+                onkeydown="if(event.key==='Enter')goChat()" />
+            <div class="errtxt" id="errTxt">⚠️ Please enter both name and Room ID</div>
+            <button class="btn" onclick="goChat()">Open Chat Room 💜</button>
+
+            <div class="info-box">
+                <strong>How it works for 2 people:</strong><br />
+                <span style="color:var(--accent);">①</span> You open this file → enter your name → enter any Room ID
+                (e.g.
+                <code>arjun-priya-2024</code>)<br />
+                <span style="color:var(--accent);">②</span> Send your girlfriend <strong>this same HTML
+                    file</strong><br />
+                <span style="color:var(--accent);">③</span> She opens it → enters her name → enters the <strong>same
+                    Room
+                    ID</strong><br />
+                <span style="color:var(--accent);">④</span> You are now chatting live! Messages appear on both screens
+                instantly
+                ✅
+            </div>
+        </div>
+    </div>
+
+    <!-- ── LIGHTBOX & TOAST ── -->
+    <div class="lb" id="lb" onclick="closeLb()"><button class="lbx"><i class="fas fa-times"></i></button><img id="lbImg"
+            src="" alt="" /></div>
+    <div class="toast" id="toast"></div>
+
+    <!-- ── APP ── -->
+    <div class="app" id="appShell" style="display:none">
+        <!-- Sidebar -->
+        <div class="sb" id="sb">
+            <div class="sb-hdr">
+                <div class="brand">Chat</div>
+                <div class="my-av" id="myAv">?<div class="av-dot"></div>
+                </div>
+            </div>
+            <div class="sb-srch"><i class="fas fa-search"></i><input type="text" placeholder="Search…" /></div>
+            <div class="clist">
+                <div class="ci act" onclick="openChat()">
+                    <div class="c-av" id="cAv">💕<div class="c-dot"></div>
+                    </div>
+                    <div class="c-inf">
+                        <div class="c-nm" id="cNm">Our Chat 💕</div>
+                        <div class="c-lm" id="cLm">No messages yet…</div>
+                    </div>
+                    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+                        <div class="c-tm" id="cTm"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat -->
+        <div class="chat">
+            <div class="chat-bg"></div>
+            <div class="chat-hdr">
+                <button class="back-btn" onclick="showSb()"><i class="fas fa-arrow-left"></i></button>
+                <div class="h-av" id="hAv">💕</div>
+                <div class="h-inf">
+                    <div class="h-nm">
+                        <span id="hNm">Chat</span>
+                        <span class="pill bad" id="connPill">Connecting…</span>
+                    </div>
+                    <div class="h-st" id="hSt">● Waiting…</div>
+                </div>
+                <div class="h-btns">
+                    <button class="h-btn" id="roomBadgeBtn" onclick="copyRoom()" title="Copy Room ID"><i
+                            class="fas fa-key"></i></button>
+                    <button class="h-btn" onclick="showToast('📹 Coming soon!')"><i class="fas fa-video"></i></button>
+                    <button class="h-btn" onclick="leaveRoom()" title="Leave"><i
+                            class="fas fa-sign-out-alt"></i></button>
+                </div>
+            </div>
+
+            <div class="msgs" id="msgs">
+                <div class="dsep"><span id="todayLbl">Today</span></div>
+                <div class="tyrow" id="tyrow">
+                    <div class="m-av" id="tyav">?</div>
+                    <div class="bwrap">
+                        <div class="tydots">
+                            <div class="tyd"></div>
+                            <div class="tyd"></div>
+                            <div class="tyd"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="inputw">
+                <div class="erow" id="erow">
+                    <button class="eb" onclick="ae('❤️')">❤️</button><button class="eb" onclick="ae('😍')">😍</button>
+                    <button class="eb" onclick="ae('😘')">😘</button><button class="eb" onclick="ae('🥰')">🥰</button>
+                    <button class="eb" onclick="ae('💕')">💕</button><button class="eb" onclick="ae('💋')">💋</button>
+                    <button class="eb" onclick="ae('😂')">😂</button><button class="eb" onclick="ae('😊')">😊</button>
+                    <button class="eb" onclick="ae('🤗')">🤗</button><button class="eb" onclick="ae('😎')">😎</button>
+                    <button class="eb" onclick="ae('🔥')">🔥</button><button class="eb" onclick="ae('✨')">✨</button>
+                    <button class="eb" onclick="ae('👍')">👍</button><button class="eb" onclick="ae('🙏')">🙏</button>
+                    <button class="eb" onclick="ae('🎉')">🎉</button><button class="eb" onclick="ae('💀')">💀</button>
+                </div>
+                <div class="irow">
+                    <div class="iacts">
+                        <button class="iab" onclick="toggleE()"><i class="fas fa-smile"></i></button>
+                        <button class="iab" onclick="document.getElementById('imgIn').click()"><i
+                                class="fas fa-image"></i></button>
+                        <button class="iab" onclick="document.getElementById('vidIn').click()"><i
+                                class="fas fa-video"></i></button>
+                    </div>
+                    <div class="txtwrap">
+                        <textarea id="txta" rows="1" placeholder="Type a message… 💬" onkeydown="handleKey(event)"
+                            oninput="resizeTa(this);handleTyping()"></textarea>
+                    </div>
+                    <button class="snd" onclick="sendTxt()"><i class="fas fa-paper-plane"></i></button>
+                </div>
+            </div>
+            <input type="file" id="imgIn" accept="image/*" onchange="sendFile(event,'image')" />
+            <input type="file" id="vidIn" accept="video/*" onchange="sendFile(event,'video')" />
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        //  Gun.js peers — these are free public relay servers
+        //  Messages with your unique Room ID are private by obscurity
+        // ============================================================
+        const GUN_PEERS = [
+            'http://localhost:8765/gun'
+        ];
+
+        let gun, room, myName, typingTimer;
+        const ROOM_KEY = 'lc_room', NAME_KEY = 'lc_name';
+        const seenKeys = new Set();
+
+        // ── SETUP ──
+        window.goChat = function () {
+            const name = document.getElementById('iName').value.trim();
+            const roomId = document.getElementById('iRoom').value.trim();
+            const err = document.getElementById('errTxt');
+            if (!name || !roomId) { err.classList.add('v'); return; }
+            err.classList.remove('v');
+            localStorage.setItem(NAME_KEY, name);
+            localStorage.setItem(ROOM_KEY, roomId);
+            startApp(name, roomId);
+        };
+
+        window.leaveRoom = function () {
+            localStorage.removeItem(NAME_KEY);
+            localStorage.removeItem(ROOM_KEY);
+            location.reload();
+        };
+
+        window.copyRoom = function () {
+            navigator.clipboard.writeText(myName + "'s Room ID: " + room).then(() => showToast('Room ID copied! Send it to her 💕'));
+        };
+
+        // ── MAIN ──
+        function startApp(name, roomId) {
+            myName = name; room = roomId;
+            document.getElementById('setup').style.display = 'none';
+            document.getElementById('appShell').style.display = 'flex';
+            document.getElementById('myAv').innerHTML = name.charAt(0).toUpperCase() + '<div class="av-dot"></div>';
+            document.getElementById('hNm').textContent = '🔐 ' + roomId;
+            document.getElementById('cNm').textContent = '🔐 ' + roomId;
+            document.getElementById('todayLbl').textContent = new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+
+            gun = Gun(GUN_PEERS);
+            setPill(true);
+
+            // Listen for messages
+            gun.get('lovechat-' + room).get('msgs').map().on(function (data, key) {
+                if (!data || seenKeys.has(key)) return;
+                seenKeys.add(key);
+                const msg = typeof data === 'string' ? JSON.parse(data) : data;
+                msg._key = key;
+                appendMsg(msg);
+            });
+
+            // Presence
+            gun.get('lovechat-' + room).get('presence').get(myName).put({ online: true, name: myName, ts: Date.now() });
+            gun.get('lovechat-' + room).get('presence').map().on(function (data) {
+                if (!data) return;
+                updatePresence();
+            });
+
+            // Typing
+            gun.get('lovechat-' + room).get('typing').map().on(function (val, key) {
+                if (key === myName) return;
+                if (val) {
+                    document.getElementById('tyav').textContent = key.charAt(0).toUpperCase();
+                    document.getElementById('tyrow').style.display = 'flex';
+                    document.getElementById('hSt').textContent = '● ' + key + ' is typing…';
+                    scrollBot();
+                } else {
+                    document.getElementById('tyrow').style.display = 'none';
+                    document.getElementById('hSt').textContent = '● Online';
+                }
+            });
+
+            // Update presence periodically
+            setInterval(() => gun.get('lovechat-' + room).get('presence').get(myName).put({ online: true, name: myName, ts: Date.now() }), 8000);
+        }
+
+        function updatePresence() {
+            gun.get('lovechat-' + room).get('presence').once(function (data) {
+                if (!data) return;
+                const now = Date.now();
+                const online = [];
+                Object.keys(data).forEach(k => {
+                    if (k === '_' || k === myName) return;
+                    const p = data[k];
+                    if (p && p.online && (now - (p.ts || 0)) < 30000) online.push(k);
+                });
+                document.getElementById('hSt').textContent = online.length ? '● ' + online.join(', ') + ' online' : '● Waiting for her…';
+                if (online.length > 0) {
+                    const ini = online[0].charAt(0).toUpperCase();
+                    document.getElementById('hAv').textContent = ini;
+                    document.getElementById('cAv').innerHTML = ini + '<div class="c-dot"></div>';
+                }
+            });
+        }
+
+        // ── SEND TEXT ──
+        window.sendTxt = function () {
+            const ta = document.getElementById('txta');
+            const text = ta.value.trim();
+            if (!text) return;
+            const key = Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+            const msg = { sender: myName, type: 'text', text, ts: Date.now(), deleted: false };
+            seenKeys.add(key);
+            gun.get('lovechat-' + room).get('msgs').get(key).put(JSON.stringify(msg));
+            msg._key = key;
+            appendMsg(msg);
+            ta.value = ''; ta.style.height = '';
+            closeE(); stopTyping();
+        };
+
+        // ── SEND IMAGE/VIDEO ──
+        window.sendFile = function (ev, type) {
+            const file = ev.target.files[0]; if (!file) return;
+            if (file.size > 3 * 1024 * 1024) { showToast('⚠️ Max 3MB per file'); ev.target.value = ''; return; }
+            const r = new FileReader();
+            r.onload = e => {
+                const key = Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+                const msg = { sender: myName, type, src: e.target.result, ts: Date.now(), deleted: false };
+                seenKeys.add(key);
+                gun.get('lovechat-' + room).get('msgs').get(key).put(JSON.stringify(msg));
+                msg._key = key;
+                appendMsg(msg);
+                showToast(type === 'image' ? '📸 Image sent!' : '🎥 Video sent!');
+            };
+            r.readAsDataURL(file); ev.target.value = '';
+        };
+
+        // ── DELETE ──
+        window.delMsg = function (key) {
+            gun.get('lovechat-' + room).get('msgs').get(key).once(function (raw) {
+                if (!raw) return;
+                const msg = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                msg.deleted = true;
+                gun.get('lovechat-' + room).get('msgs').get(key).put(JSON.stringify(msg));
+                // update DOM
+                const row = document.getElementById('msg-' + key);
+                if (row) { msg._key = key; row.replaceWith(buildEl(msg)); }
+            });
+        };
+
+        window.cpMsg = function (text) {
+            navigator.clipboard.writeText(text).then(() => showToast('Copied! ✅'));
+        };
+
+        // ── TYPING ──
+        window.handleTyping = function () {
+            gun.get('lovechat-' + room).get('typing').get(myName).put(true);
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(stopTyping, 1500);
+        };
+        function stopTyping() {
+            if (gun) gun.get('lovechat-' + room).get('typing').get(myName).put(false);
+        }
+
+        // ── BUILD MESSAGE ELEMENT ──
+        function buildEl(msg) {
+            const out = msg.sender === myName;
+            const row = document.createElement('div');
+            row.className = 'mrow ' + (out ? 'out' : 'in');
+            row.id = 'msg-' + msg._key;
+
+            const av = document.createElement('div'); av.className = 'm-av';
+            av.textContent = (msg.sender || '?').charAt(0).toUpperCase();
+
+            const wrap = document.createElement('div'); wrap.className = 'bwrap';
+
+            if (!out && msg.sender) {
+                const n = document.createElement('div'); n.className = 'snm'; n.textContent = msg.sender; wrap.appendChild(n);
+            }
+
+            // options
+            if (!msg.deleted) {
+                const opts = document.createElement('div'); opts.className = 'bopts';
+                const delBtn = '<button class="ob d" onclick="delMsg(\'' + msg._key + '\')" title="Delete"><i class="fas fa-trash"></i></button>';
+                const cpBtn = msg.type === 'text' ? '<button class="ob" onclick="cpMsg(\'' + esc2(msg.text || '') + '\')"><i class="fas fa-copy"></i></button>' : '';
+                opts.innerHTML = delBtn + cpBtn;
+                wrap.appendChild(opts);
+            }
+
+            let bub = document.createElement('div');
+            if (msg.deleted) {
+                bub.className = 'bub del'; bub.textContent = '🚫 Message deleted';
+            } else if (msg.type === 'text') {
+                bub.className = 'bub';
+                bub.innerHTML = linkify(esc(msg.text || ''));
+                const t = document.createElement('div'); t.className = 'bt';
+                t.innerHTML = fmt(msg.ts) + (out ? ' <span class="tick"><i class="fas fa-check-double"></i></span>' : '');
+                bub.appendChild(t);
+            } else if (msg.type === 'image') {
+                bub.className = 'bub mbub';
+                if (msg.src) { const img = document.createElement('img'); img.src = msg.src; img.onclick = () => openLb(img.src); bub.appendChild(img); }
+                const t = document.createElement('div'); t.className = 'bt';
+                t.innerHTML = fmt(msg.ts) + (out ? ' <span class="tick"><i class="fas fa-check-double"></i></span>' : '');
+                bub.appendChild(t);
+            } else if (msg.type === 'video') {
+                bub.className = 'bub mbub';
+                if (msg.src) { const v = document.createElement('video'); v.src = msg.src; v.controls = true; bub.appendChild(v); }
+                const t = document.createElement('div'); t.className = 'bt';
+                t.innerHTML = fmt(msg.ts) + (out ? ' <span class="tick"><i class="fas fa-check-double"></i></span>' : '');
+                bub.appendChild(t);
+            }
+
+            wrap.appendChild(bub);
+            if (out) { row.appendChild(wrap); row.appendChild(av); } else { row.appendChild(av); row.appendChild(wrap); }
+            return row;
+        }
+
+        function appendMsg(msg) {
+            const c = document.getElementById('msgs'), tr = document.getElementById('tyrow');
+            c.insertBefore(buildEl(msg), tr);
+            scrollBot(); updatePrev(msg);
+        }
+
+        function scrollBot() { const c = document.getElementById('msgs'); c.scrollTop = c.scrollHeight; }
+        function updatePrev(msg) {
+            if (!msg || msg.deleted) return;
+            const p = msg.type === 'text' ? msg.text : msg.type === 'image' ? '📸 Image' : '🎥 Video';
+            document.getElementById('cLm').textContent = p;
+            document.getElementById('cTm').textContent = fmt(msg.ts);
+        }
+        function setPill(ok) { const p = document.getElementById('connPill'); p.textContent = ok ? 'Live ✅' : 'Reconnecting…'; p.className = 'pill ' + (ok ? 'ok' : 'bad'); }
+
+        // ── UTILS ──
+        window.handleKey = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendTxt(); } };
+        window.resizeTa = el => { el.style.height = ''; el.style.height = Math.min(el.scrollHeight, 108) + 'px'; };
+        window.toggleE = () => document.getElementById('erow').classList.toggle('op');
+        window.closeE = () => document.getElementById('erow').classList.remove('op');
+        window.ae = c => { const i = document.getElementById('txta'), p = i.selectionStart; i.value = i.value.slice(0, p) + c + i.value.slice(p); i.focus(); };
+        window.openChat = () => { if (window.innerWidth <= 680) document.getElementById('sb').classList.add('hid'); };
+        window.showSb = () => document.getElementById('sb').classList.remove('hid');
+        window.openLb = s => { document.getElementById('lbImg').src = s; document.getElementById('lb').classList.add('op'); };
+        window.closeLb = () => document.getElementById('lb').classList.remove('op');
+        window.showToast = m => { const e = document.getElementById('toast'); e.textContent = m; e.classList.add('sh'); setTimeout(() => e.classList.remove('sh'), 2600); };
+        function fmt(ts) { return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+        function esc(s) { return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+        function esc2(s) { return (s || '').replace(/\\/g, '\\\\').replace(/'/g, "&#39;"); }
+        function linkify(s) { return s.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:var(--accent)">$1</a>'); }
+
+        // ── AUTO LOGIN ──
+        window.addEventListener('load', () => {
+            const n = localStorage.getItem(NAME_KEY), r = localStorage.getItem(ROOM_KEY);
+            if (n && r) { document.getElementById('iName').value = n; document.getElementById('iRoom').value = r; startApp(n, r); }
+        });
+    </script>
+</body>
+
+</html>
